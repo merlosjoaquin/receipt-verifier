@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificador de Comprobantes</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0a0f; color: #c9d1d9; min-height: 100vh; overflow-x: hidden; }
+
+        /* --- Vista Mapa --- */
+        #vista-mapa { padding: 2rem; min-height: 100vh; }
+        .mapa-titulo { text-align: center; margin-bottom: 3rem; }
+        .mapa-titulo h1 { font-size: 1.8rem; color: #e6edf3; font-weight: 300; letter-spacing: 2px; }
+
+        .orquestador-hub {
+            width: 120px; height: 120px; margin: 0 auto 2rem;
+            background: radial-gradient(circle, #1a1a2e, #0f0f1a);
+            border: 2px solid #58a6ff; border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            position: relative; z-index: 2;
+            box-shadow: 0 0 30px rgba(88, 166, 255, 0.15), 0 0 60px rgba(88, 166, 255, 0.05);
+            animation: pulso 3s ease-in-out infinite;
+        }
+        .orquestador-hub span { color: #58a6ff; font-size: 0.7rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+        .orquestador-hub .icono { font-size: 2rem; margin-bottom: 0.3rem; }
+        @keyframes pulso {
+            0%, 100% { box-shadow: 0 0 30px rgba(88, 166, 255, 0.15); }
+            50% { box-shadow: 0 0 40px rgba(88, 166, 255, 0.3), 0 0 80px rgba(88, 166, 255, 0.1); }
+        }
+
+        .mapa-container { position: relative; }
+        #svg-hilos {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 1;
+        }
+        #svg-hilos line {
+            stroke: #1c3a5c; stroke-width: 1.5;
+            stroke-dasharray: 6 4; animation: flujo 1.5s linear infinite;
+        }
+        #svg-hilos line.activo { stroke: #58a6ff; stroke-width: 2.5; }
+        #svg-hilos line.noconfig { stroke: #3d1214; stroke-width: 1; }
+        @keyframes flujo { to { stroke-dashoffset: -20; } }
+
+        .agentes-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 1.5rem; max-width: 1100px; margin: 0 auto; padding: 1rem 0;
+            position: relative; z-index: 2;
+        }
+        .agente-card {
+            background: #111118; border: 1px solid #1e2430; border-radius: 12px;
+            padding: 1.2rem; text-align: center;
+            transition: all 0.3s ease; position: relative;
+        }
+        .agente-card.activo { border-color: #58a6ff; box-shadow: 0 0 20px rgba(88, 166, 255, 0.2); transform: translateY(-4px); }
+        .agente-card.noconfig { opacity: 0.5; cursor: not-allowed; }
+        .agente-card.noconfig:hover { border-color: #f85149; transform: none; box-shadow: none; }
+        .agente-card .nombre { font-size: 0.85rem; font-weight: 600; color: #e6edf3; margin-bottom: 0.3rem; }
+        .agente-card .estado-badge {
+            font-size: 0.65rem; padding: 0.15rem 0.5rem; border-radius: 8px;
+            display: inline-block; margin-top: 0.4rem;
+        }
+        .agente-card .estado-badge.configurado { background: #0e3a1e; color: #3fb950; }
+        .agente-card .estado-badge.noconfig { background: #3d1214; color: #f85149; }
+        .agente-card .dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 auto 0.6rem; }
+        .agente-card .dot.configurado { background: #3fb950; box-shadow: 0 0 8px rgba(63, 185, 80, 0.4); }
+        .agente-card .dot.noconfig { background: #f85149; box-shadow: 0 0 8px rgba(248, 81, 73, 0.4); }
+
+        /* --- Panel lateral --- */
+        #panel-agente {
+            position: fixed; top: 0; right: -520px; width: 500px; height: 100vh;
+            background: #0d0d14; border-left: 1px solid #1e2430;
+            z-index: 100; transition: right 0.4s ease;
+            overflow-y: auto; padding: 1.5rem;
+        }
+        #panel-agente.abierto { right: 0; }
+        .panel-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 99;
+        }
+        .panel-overlay.visible { display: block; }
+
+        .panel-header {
+            display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;
+            padding-bottom: 1rem; border-bottom: 1px solid #1e2430;
+        }
+        .btn-cerrar {
+            background: none; border: 1px solid #30363d; color: #8b949e;
+            padding: 0.4rem 0.8rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .btn-cerrar:hover { border-color: #58a6ff; color: #58a6ff; }
+        .panel-header h2 { color: #e6edf3; font-weight: 400; font-size: 1.2rem; flex: 1; }
+        .plat-badge {
+            background: #1a1a2e; border: 1px solid #58a6ff; color: #58a6ff;
+            padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.65rem;
+            font-weight: 600; letter-spacing: 1px;
+        }
+
+        /* --- Zona de carga --- */
+        .upload-zone {
+            border: 2px dashed #1e2430; border-radius: 12px; padding: 2rem;
+            text-align: center; margin-bottom: 1.5rem; transition: all 0.3s;
+            background: #0a0a0f;
+        }
+        .upload-zone:hover { border-color: #58a6ff; }
+        .upload-zone.detectando { border-color: #d29922; background: #12110a; }
+        .upload-zone.detectado { border-color: #3fb950; background: #0a120e; }
+        .upload-zone p { color: #484f58; font-size: 0.85rem; margin-top: 0.5rem; }
+        .upload-zone .plataforma-detectada {
+            color: #3fb950; font-size: 1.1rem; font-weight: 600; margin-top: 0.5rem;
+        }
+
+        /* --- Formulario --- */
+        .section {
+            background: #111118; border: 1px solid #1e2430; border-radius: 12px;
+            padding: 1.2rem; margin-bottom: 1.2rem;
+        }
+        .section h3 { color: #58a6ff; font-size: 0.8rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 0.8rem; }
+        label { display: block; margin-bottom: 0.3rem; font-weight: 600; color: #8b949e; font-size: 0.8rem; }
+        input[type="text"], input[type="file"] {
+            width: 100%; padding: 0.5rem 0.7rem; margin-bottom: 0.8rem;
+            background: #0a0a0f; border: 1px solid #1e2430; border-radius: 8px;
+            color: #c9d1d9; font-size: 0.85rem; transition: border 0.2s;
+        }
+        input:focus { outline: none; border-color: #58a6ff; }
+        .btn {
+            padding: 0.5rem 1rem; border: none; border-radius: 8px;
+            cursor: pointer; font-size: 0.85rem; font-weight: 600; transition: all 0.2s;
+        }
+        .btn-secondary { background: #1e2430; color: #8b949e; border: 1px solid #30363d; }
+        .btn-secondary:hover { background: #282e38; color: #c9d1d9; }
+        .btn-danger { background: transparent; color: #f85149; border: 1px solid #f8514933; font-size: 0.75rem; padding: 0.3rem 0.6rem; }
+        .btn-danger:hover { background: #f8514915; }
+
+        .destinatario {
+            border: 1px solid #1e2430; border-radius: 10px; padding: 1rem;
+            margin-bottom: 0.8rem; background: #0c0c14;
+        }
+        .dest-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+        .dest-header h4 { color: #58a6ff; font-size: 0.85rem; }
+        .campos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
+
+        .btn-verificar {
+            width: 100%; padding: 0.9rem; font-size: 1rem; font-weight: 600;
+            background: linear-gradient(135deg, #238636, #1a6b2a); color: #fff;
+            border: none; border-radius: 10px; cursor: pointer;
+            transition: all 0.3s; letter-spacing: 0.5px;
+        }
+        .btn-verificar:hover { background: linear-gradient(135deg, #2ea043, #238636); box-shadow: 0 4px 20px rgba(35, 134, 54, 0.3); }
+        .btn-verificar:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #resultado { margin-top: 1.2rem; }
+        .resultado-dest {
+            border: 1px solid #1e2430; border-radius: 10px; padding: 1rem; margin-bottom: 0.8rem;
+            background: #111118;
+        }
+        .resultado-dest.aprobado { border-color: #238636; border-left: 4px solid #238636; }
+        .resultado-dest.rechazado { border-color: #da3633; border-left: 4px solid #da3633; }
+        .badge {
+            display: inline-block; padding: 0.15rem 0.5rem; border-radius: 8px;
+            font-size: 0.7rem; font-weight: 600;
+        }
+        .badge.aprobado { background: #0e3a1e; color: #3fb950; }
+        .badge.rechazado { background: #3d1214; color: #f85149; }
+        .badge.omitido { background: #1e2430; color: #8b949e; }
+        .campo-resultado {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0.4rem 0; border-bottom: 1px solid #1a1a24;
+        }
+        .campo-resultado:last-child { border-bottom: none; }
+        .campo-resultado span:first-child { color: #8b949e; font-size: 0.8rem; }
+
+        .spinner { display: none; text-align: center; padding: 1.5rem; }
+        .spinner-dot {
+            display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+            background: #58a6ff; margin: 0 4px; animation: bounce 1.4s infinite ease-in-out;
+        }
+        .spinner-dot:nth-child(2) { animation-delay: 0.2s; }
+        .spinner-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .msg-deteccion { text-align: center; padding: 0.8rem; font-size: 0.85rem; border-radius: 8px; margin-bottom: 1rem; }
+        .msg-deteccion.exito { background: #0e3a1e; color: #3fb950; }
+        .msg-deteccion.error { background: #3d1214; color: #f85149; }
+        .msg-deteccion.cargando { background: #2a1f0b; color: #d29922; }
+    </style>
+</head>
+<body>
+
+<!-- ========== VISTA MAPA ========== -->
+<div id="vista-mapa">
+    <div class="mapa-titulo">
+        <h1>VERIFICADOR DE COMPROBANTES</h1>
+    </div>
+
+    <div class="mapa-container" id="mapa-container">
+        <svg id="svg-hilos"></svg>
+
+        <div class="orquestador-hub" id="orquestador-hub">
+            <div class="icono">&#9881;</div>
+            <span>Verifier</span>
+        </div>
+
+        <div class="agentes-grid" id="agentes-grid">
+            {% for p in plataformas %}
+            {% if configs[p].campos|length > 0 %}
+            <div class="agente-card" id="card_{{ p }}" data-plataforma="{{ p }}" data-estado="configurado">
+                <div class="dot configurado"></div>
+                <div class="nombre">{{ p.replace('_', ' ') }}</div>
+                <div class="estado-badge configurado">Configurado</div>
+            </div>
+            {% else %}
+            <div class="agente-card noconfig" id="card_{{ p }}" data-plataforma="{{ p }}" data-estado="noconfig">
+                <div class="dot noconfig"></div>
+                <div class="nombre">{{ p.replace('_', ' ') }}</div>
+                <div class="estado-badge noconfig">Sin configurar</div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Zona de carga global -->
+    <div style="max-width: 700px; margin: 3rem auto 0;">
+        <div class="upload-zone" id="upload-zone">
+            <label for="imagenes-global" style="cursor:pointer; color:#58a6ff; font-size:0.95rem; font-weight:600;">
+                Subir comprobantes (JPG, PNG o PDF)
+            </label>
+            <input type="file" id="imagenes-global" multiple accept=".jpg,.jpeg,.png,.pdf" style="display:none;">
+            <p>Verifier detecta automáticamente la plataforma</p>
+            <div id="deteccion-estado"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ========== OVERLAY ========== -->
+<div class="panel-overlay" id="panel-overlay" onclick="cerrarPanel()"></div>
+
+<!-- ========== PANEL SUB-AGENTE ========== -->
+<div id="panel-agente">
+    <div class="panel-header">
+        <button class="btn-cerrar" onclick="cerrarPanel()">&#8592;</button>
+        <h2 id="agente-titulo"></h2>
+        <span class="plat-badge">SUB-AGENTE</span>
+    </div>
+
+    <form id="formVerificar" enctype="multipart/form-data">
+        <input type="hidden" id="plataforma" name="plataforma">
+
+        <div id="archivos-info" class="msg-deteccion exito" style="display:none;"></div>
+
+        <div class="section">
+            <h3>Destinatarios</h3>
+            <div id="destinatarios"></div>
+            <div style="margin-top:0.8rem;">
+                <button type="button" class="btn btn-secondary" onclick="agregarDestinatario()">+ Agregar destinatario</button>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-verificar" id="btn-verificar" disabled>Verificar comprobantes</button>
+    </form>
+
+    <div class="spinner" id="spinner">
+        <div class="spinner-dot"></div>
+        <div class="spinner-dot"></div>
+        <div class="spinner-dot"></div>
+    </div>
+    <div id="resultado"></div>
+</div>
+
+<script>
+    const configs = {{ configs | tojson }};
+    let destCount = 0;
+    let plataformaActual = null;
+    let archivosGlobales = null;
+
+    // --- Hilos SVG ---
+    function dibujarHilos() {
+        const svg = document.getElementById("svg-hilos");
+        const container = document.getElementById("mapa-container");
+        const hub = document.getElementById("orquestador-hub");
+        const cards = document.querySelectorAll(".agente-card");
+
+        const rect = container.getBoundingClientRect();
+        svg.setAttribute("width", rect.width);
+        svg.setAttribute("height", rect.height);
+        svg.innerHTML = "";
+
+        const hubRect = hub.getBoundingClientRect();
+        const hubX = hubRect.left - rect.left + hubRect.width / 2;
+        const hubY = hubRect.top - rect.top + hubRect.height / 2;
+
+        cards.forEach(card => {
+            const cardRect = card.getBoundingClientRect();
+            const cardX = cardRect.left - rect.left + cardRect.width / 2;
+            const cardY = cardRect.top - rect.top;
+            const plat = card.dataset.plataforma;
+
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", hubX);
+            line.setAttribute("y1", hubY);
+            line.setAttribute("x2", cardX);
+            line.setAttribute("y2", cardY);
+            line.setAttribute("data-plataforma", plat);
+            if (plat === plataformaActual) line.classList.add("activo");
+            if (card.dataset.estado === "noconfig") line.classList.add("noconfig");
+            svg.appendChild(line);
+        });
+    }
+
+    window.addEventListener("load", () => setTimeout(dibujarHilos, 100));
+    window.addEventListener("resize", dibujarHilos);
+
+    // --- Detección automática ---
+    document.getElementById("imagenes-global").addEventListener("change", async function() {
+        const archivos = this.files;
+        if (!archivos.length) return;
+        archivosGlobales = archivos;
+
+        const zone = document.getElementById("upload-zone");
+        const estado = document.getElementById("deteccion-estado");
+        zone.className = "upload-zone detectando";
+        estado.innerHTML = '<div class="msg-deteccion cargando">Analizando comprobantes...</div>';
+
+        document.querySelectorAll(".agente-card").forEach(c => c.classList.remove("activo"));
+        plataformaActual = null;
+
+        const form = new FormData();
+        for (const f of archivos) {
+            form.append("imagenes", f);
+        }
+
+        try {
+            const resp = await fetch("/detectar", { method: "POST", body: form });
+            const data = await resp.json();
+
+            if (data.plataforma) {
+                const card = document.getElementById("card_" + data.plataforma);
+                const esNoConfig = card && card.dataset.estado === "noconfig";
+
+                if (esNoConfig) {
+                    zone.className = "upload-zone";
+                    estado.innerHTML = `<div class="plataforma-detectada" style="color:#f85149;">${data.plataforma.replace(/_/g, " ")}</div><p style="color:#f85149; margin-top:0.3rem;">Sub-agente detectado pero no configurado</p>`;
+                    if (card) card.classList.add("activo");
+                    dibujarHilos();
+                } else {
+                    plataformaActual = data.plataforma;
+                    zone.className = "upload-zone detectado";
+                    estado.innerHTML = `<div class="plataforma-detectada">${data.plataforma.replace(/_/g, " ")}</div><p style="color:#3fb950; margin-top:0.3rem;">Plataforma detectada</p>`;
+
+                    if (card) card.classList.add("activo");
+                    dibujarHilos();
+
+                    abrirPanel(data.plataforma);
+                }
+            } else {
+                zone.className = "upload-zone";
+                estado.innerHTML = '<div class="msg-deteccion error">No se pudo identificar la plataforma. Verifica la imagen.</div>';
+            }
+        } catch (err) {
+            zone.className = "upload-zone";
+            estado.innerHTML = `<div class="msg-deteccion error">Error: ${err.message}</div>`;
+        }
+    });
+
+    // --- Panel sub-agente ---
+    function abrirPanel(plataforma) {
+        plataformaActual = plataforma;
+        document.getElementById("plataforma").value = plataforma;
+        document.getElementById("agente-titulo").textContent = plataforma.replace(/_/g, " ");
+        document.getElementById("destinatarios").innerHTML = "";
+        document.getElementById("resultado").innerHTML = "";
+        document.getElementById("btn-verificar").disabled = false;
+        destCount = 0;
+
+        const nombres = archivosGlobales ? Array.from(archivosGlobales).map(f => f.name).join(", ") : "";
+        const info = document.getElementById("archivos-info");
+        if (nombres) {
+            info.style.display = "block";
+            info.textContent = "Archivos: " + nombres;
+        }
+
+        document.getElementById("panel-agente").classList.add("abierto");
+        document.getElementById("panel-overlay").classList.add("visible");
+    }
+
+    function cerrarPanel() {
+        document.getElementById("panel-agente").classList.remove("abierto");
+        document.getElementById("panel-overlay").classList.remove("visible");
+        document.querySelectorAll(".agente-card").forEach(c => c.classList.remove("activo"));
+        plataformaActual = null;
+        dibujarHilos();
+    }
+
+    // --- Campos por plataforma ---
+    function getCamposSolicitados(plataforma) {
+        if (!plataforma || !configs[plataforma]) return [];
+        const campos = configs[plataforma].campos || [];
+        const solicitados = {
+            "SKRILL": ["titular", "correo", "cantidad_enviada", "estado"],
+            "MERCADOPAGO": ["titular", "cbu_cvu", "alias", "dni", "monto"]
+        };
+        const lista = solicitados[plataforma];
+        if (lista) {
+            return lista.map(nombre => {
+                const campo = campos.find(c => c.nombre === nombre) || { nombre, descripcion: nombre };
+                return campo;
+            });
+        }
+        return campos;
+    }
+
+    // --- Destinatarios ---
+    function agregarDestinatario() {
+        const plataforma = plataformaActual;
+        if (!plataforma) return;
+        const campos = getCamposSolicitados(plataforma);
+        if (campos.length === 0) {
+            alert("Este sub-agente aún no tiene campos configurados");
+            return;
+        }
+        const container = document.getElementById("destinatarios");
+        const idx = destCount;
+        destCount++;
+
+        let html = '<div class="destinatario" id="dest_block_' + idx + '">';
+        html += '<div class="dest-header">';
+        html += '<h4>Destinatario ' + (idx + 1) + '</h4>';
+        html += '<button type="button" class="btn btn-danger" onclick="eliminarDestinatario(' + idx + ')">Eliminar</button>';
+        html += '</div>';
+        html += '<div class="campos-grid">';
+        for (const campo of campos) {
+            const opcional = campo.opcional ? " (opcional)" : "";
+            html += '<div>';
+            html += '<label>' + campo.nombre.replace(/_/g, " ").toUpperCase() + opcional + '</label>';
+            html += '<input type="text" name="dest_' + idx + '_' + campo.nombre + '" placeholder="' + (campo.descripcion || '') + '">';
+            html += '</div>';
+        }
+        html += '</div></div>';
+        container.insertAdjacentHTML("beforeend", html);
+    }
+
+    function eliminarDestinatario(idx) {
+        const el = document.getElementById("dest_block_" + idx);
+        if (el) el.remove();
+    }
+
+    // --- Verificación ---
+    document.getElementById("formVerificar").addEventListener("submit", async function(e) {
+        e.preventDefault();
+        if (!archivosGlobales || !archivosGlobales.length) {
+            alert("No hay comprobantes cargados");
+            return;
+        }
+
+        const form = new FormData(this);
+        for (const f of archivosGlobales) {
+            form.append("imagenes", f);
+        }
+
+        document.getElementById("spinner").style.display = "block";
+        document.getElementById("resultado").innerHTML = "";
+        document.getElementById("btn-verificar").disabled = true;
+
+        try {
+            const resp = await fetch("/verificar", { method: "POST", body: form });
+            const data = await resp.json();
+            mostrarResultado(data);
+        } catch (err) {
+            document.getElementById("resultado").innerHTML = '<div class="section" style="border-color:#da3633; color:#f85149;">Error: ' + err.message + '</div>';
+        }
+        document.getElementById("spinner").style.display = "none";
+        document.getElementById("btn-verificar").disabled = false;
+    });
+
+    function mostrarResultado(data) {
+        const container = document.getElementById("resultado");
+        if (data.error) {
+            container.innerHTML = '<div class="msg-deteccion error">' + data.error + '</div>';
+            return;
+        }
+        let html = '';
+        for (const r of data.resultados) {
+            const clase = r.aprobado ? "aprobado" : "rechazado";
+            const texto = r.aprobado ? "APROBADO" : "RECHAZADO";
+            html += '<div class="resultado-dest ' + clase + '">';
+            html += '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">';
+            html += '<strong style="color:#e6edf3; font-size:0.9rem;">Destinatario ' + r.destinatario + '</strong>';
+            html += '<span class="badge ' + clase + '">' + texto + '</span>';
+            html += '</div>';
+            for (const campo of r.detalle_campos) {
+                html += '<div class="campo-resultado">';
+                html += '<span>' + campo.campo.replace(/_/g, " ") + '</span>';
+                html += '<span class="badge ' + campo.estado + '">' + campo.detalle + '</span>';
+                html += '</div>';
+            }
+            html += '</div>';
+        }
+        container.innerHTML = html;
+    }
+</script>
+</body>
+</html>

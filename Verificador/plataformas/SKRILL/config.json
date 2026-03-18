@@ -1,0 +1,54 @@
+{
+  "plataforma": "SKRILL",
+  "imagen_referencia": "sk1.png",
+  "campos": [
+    {
+      "nombre": "titular",
+      "descripcion": "Nombre del titular de la cuenta",
+      "ubicacion": "Parte superior de la imagen, texto que aparece después de 'De Skrill a Skrill a'",
+      "etiqueta_visible": "De Skrill a Skrill a [TITULAR]",
+      "zona": "superior-centro",
+      "comparacion": "por_palabras",
+      "nota_comparacion": "Todas las palabras ingresadas deben estar presentes en el texto del comprobante. Ej: 'Franco Zen' matchea con 'Franco Enrique Zen'"
+    },
+    {
+      "nombre": "correo",
+      "descripcion": "Correo electrónico asociado a la cuenta",
+      "ubicacion": "Última fila de la tabla de datos, valor alineado a la derecha",
+      "etiqueta_visible": "Correo",
+      "zona": "inferior-tabla"
+    },
+    {
+      "nombre": "cantidad_enviada",
+      "descripcion": "Monto enviado en la transacción",
+      "ubicacion": "Fila 'Cantidad enviada' en la tabla de datos, valor alineado a la derecha",
+      "etiqueta_visible": "Cantidad enviada",
+      "zona": "medio-tabla",
+      "comparacion": "numerica_exacta",
+      "nota_comparacion": "Comparación numérica exacta. '30' es igual a '30.00' pero desigual a '30.01'. No tolera diferencia de centavos"
+    },
+    {
+      "nombre": "estado",
+      "descripcion": "Estado de la transacción (Aceptada, Pendiente, Rechazada). Si el estado es 'Rechazada', el comprobante se desaprueba automáticamente",
+      "ubicacion": "Primera fila de la tabla de datos, badge de color en el lado derecho",
+      "etiqueta_visible": "Estado",
+      "zona": "inicio-tabla",
+      "criterio": "si estado = rechazada -> desaprobar comprobante"
+    },
+    {
+      "nombre": "tipo_movimiento",
+      "descripcion": "Indica si el pago fue emitido o recibido. El símbolo '-' antes del monto = pago EMITIDO, el símbolo '+' = pago RECIBIDO. Sirve para verificar que no sea una estafa",
+      "ubicacion": "Monto principal en la parte superior, símbolo antes del valor (ej: -$30.69)",
+      "etiqueta_visible": "-/+$monto",
+      "zona": "superior-centro",
+      "criterio": "'-' = emitido, '+' = recibido"
+    },
+    {
+      "nombre": "id_transaccion",
+      "descripcion": "Identificador único de la transacción. Debe existir para considerar el comprobante válido",
+      "ubicacion": "Fila 'ID de transacción' en la tabla de datos, valor numérico alineado a la derecha",
+      "etiqueta_visible": "ID de transacción",
+      "zona": "inicio-tabla"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "plataforma": "MERCADOPAGO",
+  "imagen_referencia": "mp1.png",
+  "metodo_verificacion": "por_regiones_color",
+  "campos": [
+    {
+      "nombre": "titular",
+      "descripcion": "Nombre del titular destinatario",
+      "color_referencia": "rojo",
+      "color_rgb_min": [200, 80, 80],
+      "color_rgb_max": [255, 160, 160],
+      "comparacion": "por_palabras",
+      "nota_comparacion": "Todas las palabras ingresadas deben estar presentes en el texto extraído de la región roja"
+    },
+    {
+      "nombre": "cbu_cvu",
+      "descripcion": "CVU de la cuenta destinataria",
+      "color_referencia": "rosado",
+      "color_rgb_min": [225, 97, 209],
+      "color_rgb_max": [255, 200, 248],
+      "comparacion": "exacta"
+    },
+    {
+      "nombre": "alias",
+      "descripcion": "Alias de la cuenta destinataria",
+      "opcional": true,
+      "color_referencia": null,
+      "comparacion": "exacta"
+    },
+    {
+      "nombre": "dni",
+      "descripcion": "CUIT/CUIL del titular destinatario",
+      "color_referencia": "verde",
+      "color_rgb_min": [50, 180, 50],
+      "color_rgb_max": [170, 255, 170],
+      "comparacion": "exacta"
+    },
+    {
+      "nombre": "monto",
+      "descripcion": "Monto de la transacción",
+      "color_referencia": "amarillo",
+      "color_rgb_min": [200, 200, 50],
+      "color_rgb_max": [255, 255, 140],
+      "comparacion": "numerica",
+      "nota_comparacion": "Comparación numérica flexible. '10000' matchea con '10000.00'"
+    },
+    {
+      "nombre": "estado",
+      "descripcion": "Verifica que el campo tenga una fecha de emisión en pasado o presente. No se aprueba si es fecha futura o no se percibe texto.",
+      "color_referencia": "celeste",
+      "color_rgb_min": [50, 130, 180],
+      "color_rgb_max": [160, 240, 255],
+      "posicion_color": "superior",
+      "criterio": "fecha_emision_pasado_o_presente = aprobado"
+    },
+    {
+      "nombre": "numero_operacion",
+      "descripcion": "Número de operación de Mercado Pago. Verificar que exista texto numérico.",
+      "color_referencia": "celeste",
+      "color_rgb_min": [50, 130, 180],
+      "color_rgb_max": [160, 240, 255],
+      "posicion_color": "inferior",
+      "criterio": "debe_contener_texto"
+    }
+  ]
+}
